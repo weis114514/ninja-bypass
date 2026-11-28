@@ -10,14 +10,18 @@ import kotlinx.coroutines.launch
 
 /**
  * 界面状态。所有字段都由 ViewModel 独占，Composable 只读。
+ * result 持有结构化数据（而非渲染好的字符串），便于 key/作者/群 分块展示。
  */
 data class BypassUiState(
     val input: String = "",
     val inputError: String? = null,
     val loading: Boolean = false,
-    val resultText: String = "",
-    val isError: Boolean = false
-)
+    val result: BypassResult? = null,
+    val failureMessage: String? = null
+) {
+    /** 是否显示错误样式 */
+    val isError: Boolean get() = failureMessage != null || (result != null && !result.isSuccess)
+}
 
 class BypassViewModel(
     private val repository: BypassRepository = BypassRepository()
@@ -50,7 +54,7 @@ class BypassViewModel(
         }
 
         _uiState.update {
-            it.copy(loading = true, inputError = null, resultText = "正在请求，请稍候...", isError = false)
+            it.copy(loading = true, inputError = null, result = null, failureMessage = null)
         }
 
         viewModelScope.launch {
@@ -58,17 +62,13 @@ class BypassViewModel(
             _uiState.update { state ->
                 outcome.fold(
                     onSuccess = { result ->
-                        state.copy(
-                            loading = false,
-                            resultText = result.render(),
-                            isError = !result.isSuccess
-                        )
+                        state.copy(loading = false, result = result, failureMessage = null)
                     },
                     onFailure = { error ->
                         state.copy(
                             loading = false,
-                            resultText = "请求失败\n\n" + (error.message ?: error.javaClass.simpleName),
-                            isError = true
+                            result = null,
+                            failureMessage = error.message ?: error.javaClass.simpleName
                         )
                     }
                 )
