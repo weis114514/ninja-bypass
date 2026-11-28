@@ -1,10 +1,6 @@
 package com.ninja.bypass
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,168 +10,137 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.ninja.bypass.ui.theme.BrandPurple
-import com.ninja.bypass.ui.theme.NightDeep
-import com.ninja.bypass.ui.theme.NightEnd
-import com.ninja.bypass.ui.theme.NightMid
-import com.ninja.bypass.ui.theme.SuccessMint
 
 /**
- * 忍者绕过主界面：
- * 顶部标题 -> 输入框 -> 绕过按钮 -> 结果卡片
+ * 忍者绕过主界面（Material 3）。
+ * 结构：Scaffold + TopAppBar -> 输入卡片 -> 按钮 -> 结果卡片
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NinjaBypassScreen(
     viewModel: BypassViewModel = viewModel()
 ) {
-    val state = viewModel.uiState
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
     val keyboard = LocalSoftwareKeyboardController.current
     val clipboard = LocalClipboardManager.current
 
-    val backgroundBrush = Brush.linearGradient(
-        listOf(NightDeep, NightMid, NightEnd)
-    )
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(backgroundBrush)
-    ) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(text = "忍者绕过") },
+                navigationIcon = {
+                    Icon(
+                        imageVector = Icons.Filled.Bolt,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(start = 16.dp)
+                    )
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    titleContentColor = MaterialTheme.colorScheme.onSurface,
+                    navigationIconContentColor = MaterialTheme.colorScheme.primary
+                )
+            )
+        }
+    ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(horizontal = 20.dp)
+                .padding(innerPadding)
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.Top
         ) {
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(8.dp))
 
-            // ============ 标题 ============
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Filled.Bolt,
-                    contentDescription = null,
-                    tint = BrandPurple,
-                    modifier = Modifier.size(28.dp)
+            // ============ 输入卡片 ============
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    text = "忍者绕过",
-                    style = MaterialTheme.typography.headlineLarge,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-            }
-
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = "Platoboost 链接安全绕过 · 本地一键查询",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.65f)
-            )
-
-            Spacer(Modifier.height(18.dp))
-
-            // ============ 输入卡片（液态玻璃） ============
-            GlassCard(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = "目标链接",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.70f)
-                )
-                Spacer(Modifier.height(6.dp))
-                OutlinedTextField(
-                    value = state.input,
-                    onValueChange = viewModel::onInputChange,
-                    modifier = Modifier.fillMaxWidth(),
-                    placeholder = {
-                        Text(
-                            text = "https://auth.platorelay.com/a?d=...",
-                            fontSize = 14.sp,
-                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.40f)
-                        )
-                    },
-                    singleLine = true,
-                    isError = state.inputError != null,
-                    shape = RoundedCornerShape(14.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = BrandPurple,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.20f),
-                        errorBorderColor = MaterialTheme.colorScheme.error,
-                        focusedContainerColor = Color.White.copy(alpha = 0.06f),
-                        unfocusedContainerColor = Color.White.copy(alpha = 0.04f),
-                        focusedTextColor = MaterialTheme.colorScheme.onBackground,
-                        unfocusedTextColor = MaterialTheme.colorScheme.onBackground
-                    ),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(
-                        onDone = {
-                            keyboard?.hide()
-                            viewModel.onBypassClick()
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = "目标链接",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = state.input,
+                        onValueChange = viewModel::onInputChange,
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("粘贴链接") },
+                        placeholder = {
+                            Text(
+                                text = "https://auth.platorelay.com/a?d=...",
+                                fontSize = 13.sp
+                            )
+                        },
+                        singleLine = true,
+                        isError = state.inputError != null,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(
+                            onDone = {
+                                keyboard?.hide()
+                                viewModel.onBypassClick()
+                            }
+                        ),
+                        supportingText = {
+                            Text(
+                                text = state.inputError ?: "仅支持 DELTA",
+                                color = if (state.inputError != null) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
                         }
                     )
-                )
-                AnimatedVisibility(visible = state.inputError != null) {
-                    Text(
-                        text = state.inputError ?: "",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(top = 4.dp)
-                    )
                 }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = "仅接受 ${LinkValidator.VALID_PREFIX} 开头的链接",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.50f)
-                )
             }
 
             Spacer(Modifier.height(16.dp))
 
             // ============ 绕过按钮 ============
-            val progress by animateFloatAsState(
-                targetValue = if (state.loading) 1f else 0f,
-                label = "buttonAlpha"
-            )
             Button(
                 onClick = {
                     keyboard?.hide()
@@ -183,99 +148,95 @@ fun NinjaBypassScreen(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(54.dp),
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = BrandPurple,
-                    contentColor = Color.White
-                ),
-                enabled = !state.loading
+                    .height(52.dp),
+                enabled = !state.loading,
+                shape = MaterialTheme.shapes.medium
             ) {
                 if (state.loading) {
                     CircularProgressIndicator(
-                        modifier = Modifier.size(22.dp),
-                        color = Color.White,
+                        modifier = Modifier.size(20.dp),
+                        color = MaterialTheme.colorScheme.onPrimary,
                         strokeWidth = 2.dp
                     )
+                    Spacer(Modifier.width(10.dp))
+                    Text("处理中…")
                 } else {
                     Text(
                         text = "绕  过",
-                        fontSize = 16.sp,
+                        style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = 2.sp
+                        letterSpacing = 3.sp
                     )
                 }
-                Spacer(Modifier.width(8.dp))
-                Box(modifier = Modifier.alpha(progress)) { }
             }
 
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(16.dp))
 
             // ============ 结果卡片 ============
-            GlassCard(modifier = Modifier.weight(1f)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    contentColor = MaterialTheme.colorScheme.onSurface
+                )
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(16.dp)
                 ) {
-                    Text(
-                        text = "结果",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.85f)
-                    )
-                    Spacer(Modifier.weight(1f))
-                    if (state.resultText.isNotEmpty() && !state.loading) {
-                        IconButton(
-                            onClick = {
-                                clipboard.setText(AnnotatedString(state.resultText))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "结果",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(Modifier.weight(1f))
+                        if (state.resultText.isNotEmpty() && !state.loading) {
+                            IconButton(
+                                onClick = {
+                                    clipboard.setText(AnnotatedString(state.resultText))
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.ContentCopy,
+                                    contentDescription = "复制结果",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp)
+                                )
                             }
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.ContentCopy,
-                                contentDescription = "复制结果",
-                                tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
-                                modifier = Modifier.size(18.dp)
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                    ) {
+                        SelectionContainer {
+                            Text(
+                                text = state.resultText.ifEmpty {
+                                    "等待输入…"
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                textAlign = TextAlign.Start,
+                                color = when {
+                                    state.isError -> MaterialTheme.colorScheme.error
+                                    state.resultText.isNotEmpty() -> MaterialTheme.colorScheme.onSurface
+                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                }
                             )
                         }
                     }
                 }
-                Spacer(Modifier.height(8.dp))
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                ) {
-                    SelectionContainer {
-                        Text(
-                            text = state.resultText,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = when {
-                                state.isError -> MaterialTheme.colorScheme.error
-                                state.resultText.isNotEmpty() -> SuccessMint
-                                else -> MaterialTheme.colorScheme.onBackground.copy(alpha = 0.55f)
-                            }
-                        )
-                    }
-                }
             }
 
-            Spacer(Modifier.height(24.dp))
-        }
-    }
-}
-
-/** 液态玻璃卡片：半透明 + 细边框 + 大圆角 */
-@Composable
-private fun GlassCard(
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit
-) {
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(22.dp))
-            .background(Color.White.copy(alpha = 0.08f))
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            content()
+            Spacer(Modifier.height(16.dp))
         }
     }
 }

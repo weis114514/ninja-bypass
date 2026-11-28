@@ -1,68 +1,94 @@
 package com.ninja.bypass.ui.theme
 
+import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
 
-private val DarkScheme = darkColorScheme(
-    primary = BrandPurple,
-    onPrimary = androidx.compose.ui.graphics.Color.White,
-    background = NightDeep,
-    onBackground = androidx.compose.ui.graphics.Color.White,
-    surface = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.08f),
-    onSurface = androidx.compose.ui.graphics.Color.White,
-    surfaceVariant = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.12f),
-    onSurfaceVariant = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.72f),
-    error = ErrorRose,
-    outline = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.20f)
+private val LightColors = lightColorScheme(
+    primary = MdPrimary,
+    onPrimary = MdOnPrimary,
+    primaryContainer = MdPrimaryContainer,
+    onPrimaryContainer = MdOnPrimaryContainer,
+    secondary = MdSecondary,
+    onSecondary = MdOnSecondary,
+    secondaryContainer = MdSecondaryContainer,
+    onSecondaryContainer = MdOnSecondaryContainer,
+    tertiary = MdTertiary,
+    onTertiary = MdOnTertiary,
+    tertiaryContainer = MdTertiaryContainer,
+    onTertiaryContainer = MdOnTertiaryContainer,
+    error = MdError,
+    onError = MdOnError,
+    errorContainer = MdErrorContainer,
+    onErrorContainer = MdOnErrorContainer,
+    background = MdBackground,
+    onBackground = MdOnBackground,
+    surface = MdSurface,
+    onSurface = MdOnSurface,
+    surfaceVariant = MdSurfaceVariant,
+    onSurfaceVariant = MdOnSurfaceVariant,
+    outline = MdOutline,
+    outlineVariant = MdOutlineVariant,
+    inverseSurface = MdOnSurfaceDark,
+    inverseOnSurface = MdSurfaceDark,
 )
 
-private val LightScheme = lightColorScheme(
-    primary = BrandPurple,
-    onPrimary = androidx.compose.ui.graphics.Color.White,
-    background = LightBg,
-    onBackground = LightText,
-    surface = LightCard,
-    onSurface = LightText,
-    surfaceVariant = androidx.compose.ui.graphics.Color(0xFFEDE7FF),
-    onSurfaceVariant = LightTextSoft,
-    error = androidx.compose.ui.graphics.Color(0xFFB3261E),
-    outline = androidx.compose.ui.graphics.Color(0x2020163D)
+private val DarkColors = darkColorScheme(
+    primary = MdPrimaryDark,
+    onPrimary = MdOnPrimaryDark,
+    primaryContainer = MdPrimaryContainerDark,
+    onPrimaryContainer = MdOnPrimaryContainerDark,
+    secondary = MdSecondaryDark,
+    onSecondary = MdOnSecondaryDark,
+    secondaryContainer = MdSecondaryContainerDark,
+    onSecondaryContainer = MdOnSecondaryContainerDark,
+    tertiary = MdTertiaryDark,
+    onTertiary = MdOnTertiaryDark,
+    tertiaryContainer = MdTertiaryContainerDark,
+    onTertiaryContainer = MdOnTertiaryContainerDark,
+    error = MdErrorDark,
+    onError = MdOnErrorDark,
+    errorContainer = MdErrorContainerDark,
+    onErrorContainer = MdOnErrorContainerDark,
+    background = MdBackgroundDark,
+    onBackground = MdOnBackgroundDark,
+    surface = MdSurfaceDark,
+    onSurface = MdOnSurfaceDark,
+    surfaceVariant = MdSurfaceVariantDark,
+    onSurfaceVariant = MdOnSurfaceVariantDark,
+    outline = MdOutlineDark,
+    outlineVariant = MdOutlineVariantDark,
+    inverseSurface = MdOnSurface,
+    inverseOnSurface = MdSurface,
 )
 
-private val NinjaTypography = Typography(
-    headlineLarge = TextStyle(
-        fontSize = 30.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = 1.sp
-    ),
-    titleMedium = TextStyle(
-        fontSize = 14.sp,
-        fontWeight = FontWeight.SemiBold
-    ),
-    bodyMedium = TextStyle(
-        fontSize = 14.sp,
-        lineHeight = 22.sp
-    ),
-    labelSmall = TextStyle(
-        fontSize = 11.sp,
-        fontWeight = FontWeight.Medium
-    )
-)
-
+/**
+ * 忍者绕过 Material 3 主题。
+ * @param dynamicColor Android 12+ 跟随壁纸取色（MD3 动态取色），低版本用基线紫罗兰
+ */
 @Composable
 fun NinjaBypassTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    dynamicColor: Boolean = true,
     content: @Composable () -> Unit
 ) {
+    val colorScheme = when {
+        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+            val context = LocalContext.current
+            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        }
+        darkTheme -> DarkColors
+        else -> LightColors
+    }
+
     MaterialTheme(
-        colorScheme = if (darkTheme) DarkScheme else LightScheme,
+        colorScheme = colorScheme,
         typography = NinjaTypography,
         content = content
     )

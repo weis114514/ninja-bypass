@@ -3,14 +3,13 @@ name: Android Build
 on:
   push:
     branches: [ "main", "master" ]
-    tags: [ "v*" ]
   pull_request:
     branches: [ "main", "master" ]
   workflow_dispatch:
 
 jobs:
   build:
-    name: Build APK
+    name: Build Debug APK
     runs-on: ubuntu-latest
 
     steps:
@@ -23,33 +22,29 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      # ubuntu-latest 镜像已预装 Android SDK，但 sdkmanager 不在 PATH 中
-      - name: Install Android SDK components
-        run: |
-          set -x
-          SDK=/usr/local/lib/android/sdk
-          SM="$SDK/cmdline-tools/latest/bin/sdkmanager"
-          test -x "$SM" || { echo "sdkmanager not found"; exit 1; }
-          yes | "$SM" --licenses >/dev/null 2>&1 || true
-          "$SM" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: latest
+          log-accepted-android-sdk-licenses: false
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
+      - name: Install SDK packages
+        run: |
+          sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
       - name: Unit tests
-        run: ./gradlew test --no-daemon
+        run: ./gradlew testDebugUnitTest --no-daemon --stacktrace
 
       - name: Assemble Debug
-        run: ./gradlew assembleDebug --no-daemon
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
 
-      - name: Assemble Release
-        run: ./gradlew assembleRelease --no-daemon
-
-      - name: Upload APKs
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: ninja-bypass-apk
-          path: |
-            app/build/outputs/apk/debug/*.apk
-            app/build/outputs/apk/release/*.apk
+          name: ninja-bypass-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="night_deep">#FF0F0C29</color>
-    <color name="night_mid">#FF302B63</color>
-    <color name="night_end">#FF24243E</color>
-    <color name="brand_purple">#FF7B61FF</color>
-    <color name="glass_white">#14FFFFFF</color>
+    <!-- 仅用于 XML 主题兜底，Compose 侧颜色一律来自 ColorScheme -->
+    <color name="md_theme_light_surface">#FFFBFE</color>
+    <color name="md_theme_light_on_surface">#1C1B1F</color>
+    <color name="md_theme_dark_surface">#1C1B1F</color>
+    <color name="md_theme_dark_on_surface">#E6E1E5</color>
 </resources>

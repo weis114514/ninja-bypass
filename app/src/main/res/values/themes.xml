@@ -1,8 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!--
+      注意：不使用 Theme.Material3.DayNight.NoActionBar，因为它来自
+      com.google.android.material 库。本项目 UI 全部为 Jetpack Compose，
+      颜色由 Compose ColorScheme 决定；XML 主题只负责“启动瞬间”的窗口外观，
+      故用 framework 原生主题 + 手动开启 edge-to-edge。
+    -->
     <style name="Theme.NinjaBypass" parent="android:Theme.Material.NoActionBar">
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
-        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowBackground">@color/md_theme_light_surface</item>
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 </resources>
