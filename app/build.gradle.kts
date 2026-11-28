@@ -22,14 +22,35 @@ android {
     }
 
     signingConfigs {
+        /**
+         * release 签名。密钥来源优先级：
+         *   1) 环境变量（GitHub Actions 用 Secrets 注入）
+         *      KEYSTORE_PATH / KEYSTORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD
+         *   2) gradle 属性 keystore.* （本地可从 local.properties 读）
+         * 找不到密钥文件时该 config 保持未配置，release 构建会退化为未签名包
+         * （本地调试够用；正式发布一定会在 CI 注入 Secrets）。
+         */
         create("release") {
-            // 从环境变量读取（GitHub Actions 走 Secrets；本地用 local.properties）
-            val storeFilePath = System.getenv("KEYSTORE_PATH") ?: providers.gradleProperty("keystore.path").orNull
-            if (storeFilePath != null && file(storeFilePath).exists()) {
+            val storeFilePath = System.getenv("KEYSTORE_PATH")
+                ?: providers.gradleProperty("keystore.path").orNull
+            val storePwd = System.getenv("KEYSTORE_PASSWORD")
+                ?: providers.gradleProperty("keystore.password").orNull
+            val alias = System.getenv("KEY_ALIAS")
+                ?: providers.gradleProperty("keystore.alias").orNull
+            val keyPwd = System.getenv("KEY_PASSWORD")
+                ?: providers.gradleProperty("keystore.keyPassword").orNull
+
+            if (storeFilePath != null && file(storeFilePath).exists()
+                && storePwd != null && alias != null) {
                 storeFile = file(storeFilePath)
-                storePassword = System.getenv("KEYSTORE_PASSWORD") ?: providers.gradleProperty("keystore.password").orNull
-                keyAlias = System.getenv("KEY_ALIAS") ?: providers.gradleProperty("keystore.alias").orNull
-                keyPassword = System.getenv("KEY_PASSWORD") ?: providers.gradleProperty("keystore.keyPassword").orNull
+                storePassword = storePwd
+                keyAlias = alias
+                // PKCS12/JKS 的 store 密码与 key 密码可相同；若未单独提供则沿用 store 密码
+                keyPassword = keyPwd ?: storePwd
+                enableV1Signing = true
+                enableV2Signing = true
+            } else {
+                logger.info("[signing] release keystore 未配置，release 将产出未签名包")
             }
         }
     }
@@ -44,7 +65,11 @@ android {
             // 不用 R8：交由第三方加固渠道自行处理，避免与其混淆规则冲突
             isMinifyEnabled = false
             isShrinkResources = false
-            signingConfig = signingConfigs.findByName("release")
+            // 有密钥才启用签名；否则构建未签名包（本地无密钥时不会报错）
+            val releaseSigning = signingConfigs.findByName("release")
+            if (releaseSigning?.storeFile != null) {
+                signingConfig = releaseSigning
+            }
         }
     }
 

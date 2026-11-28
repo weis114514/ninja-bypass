@@ -10,8 +10,9 @@ on:
 
 jobs:
   build:
-    name: Build Debug APK
+    name: Build APK
     runs-on: ubuntu-latest
+    # 创建 Release 需要 contents: write
     permissions:
       contents: write
 
@@ -25,8 +26,7 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      # ubuntu-latest 镜像自带 Android SDK，路径固定为 /usr/local/lib/android/sdk
-      # （run #5 已验证该步骤成功，故不引入会安装已废弃 tools 包的第三方 action）
+      # ubuntu-latest 镜像自带 Android SDK（run #5/#7/#8/#9 均验证此路径可用）
       - name: Install Android SDK components
         run: |
           SDK=/usr/local/lib/android/sdk
@@ -38,27 +38,60 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
+      # 把 Secrets 里的 keystore 还原成文件，并导出为环境变量
+      # app/build.gradle.kts 的 signingConfigs.release 会读取这几个变量
+      - name: Decode keystore from secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/keystore"
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/keystore/ninja-release.jks"
+          echo "KEYSTORE_PATH=$RUNNER_TEMP/keystore/ninja-release.jks" >> "$GITHUB_ENV"
+          echo "KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+          ls -la "$RUNNER_TEMP/keystore/"
+
       - name: Unit tests
         run: ./gradlew testDebugUnitTest --no-daemon --stacktrace
+
+      # release 走真实签名（密钥来自上一步）；debug 用于快速验证
+      - name: Assemble Release (signed)
+        run: ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: Verify APK signature
+        run: |
+          SIG="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          APK=app/build/outputs/apk/release/app-release.apk
+          "$SIG" verify --verbose "$APK"
+          "$SIG" verify --print-certs "$APK" | grep -E 'Signer #1 certificate DN|SHA-256 digest'
 
       - name: Assemble Debug
         run: ./gradlew assembleDebug --no-daemon --stacktrace
 
-      - name: Upload APK
+      - name: Upload Release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ninja-bypass-release-apk
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+
+      - name: Upload Debug APK
         uses: actions/upload-artifact@v4
         with:
           name: ninja-bypass-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
-      # 打 tag 时自动创建 Release 并把 APK 作为公开 asset 上传
-      # 这样下载地址是公开的（github.com/.../releases/download/...），
-      # 可被 ghfast/ghproxy 等镜像加速，也不需要token
+      # 打 tag 时把已签名的 release APK 作为公开 asset 上传
       - name: Release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: app/build/outputs/apk/debug/app-debug.apk
+          files: app/build/outputs/apk/release/app-release.apk
           name: 忍者绕过 ${{ github.ref_name }}
           draft: false
           prerelease: false
