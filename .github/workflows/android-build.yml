@@ -3,55 +3,34 @@ name: Android Build
 on:
   push:
     branches: [ "main", "master" ]
-    tags: [ "v*" ]
   pull_request:
     branches: [ "main", "master" ]
   workflow_dispatch:
 
 jobs:
-  build:
-    name: Build APK
+  probe:
     runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
+          echo "--- /usr/local/lib/android ---"
+          ls -la /usr/local/lib/android 2>/dev/null || echo "absent"
+          echo "--- find sdkmanager ---"
+          find / -name sdkmanager -type f 2>/dev/null | head -20
+          echo "--- find aapt2 ---"
+          find / -name aapt2 -type f 2>/dev/null | head -10
+          echo "--- java ---"
+          java -version 2>&1 | head -2
 
+  build:
+    needs: probe
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: 8.9
-
-      - name: Accept Android SDK licenses
-        run: |
-          mkdir -p $ANDROID_HOME/licenses
-          echo -e "8933bad161af4178b1185d1a37fbf41ea5269cac" > $ANDROID_HOME/licenses/android-sdk-license
-          echo -e "d56f5187479451eabf01fb78af6dfcb131a6481e" > $ANDROID_HOME/licenses/android-sdk-license
-          echo -e "24333f8a63b6825ea9c5514f83c2829b004d1fee" > $ANDROID_HOME/licenses/android-sdk-license
-
-      - name: Install Android SDK components
-        run: |
-          yes | sdkmanager --licenses >/dev/null 2>&1 || true
-          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
-
-      - name: Grant execute permission for gradlew
-        run: chmod +x gradlew
-
       - name: Build Debug APK
-        run: ./gradlew assembleDebug --no-daemon
-
-      - name: Build Release APK
-        run: ./gradlew assembleRelease --no-daemon
-
-      - name: Upload APKs
-        uses: actions/upload-artifact@v4
-        with:
-          name: ninja-bypass-apk
-          path: |
-            app/build/outputs/apk/debug/*.apk
-            app/build/outputs/apk/release/*.apk
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
