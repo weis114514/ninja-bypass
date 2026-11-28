@@ -3,34 +3,53 @@ name: Android Build
 on:
   push:
     branches: [ "main", "master" ]
+    tags: [ "v*" ]
   pull_request:
     branches: [ "main", "master" ]
   workflow_dispatch:
 
 jobs:
-  probe:
-    runs-on: ubuntu-latest
-    steps:
-      - run: |
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
-          echo "--- /usr/local/lib/android ---"
-          ls -la /usr/local/lib/android 2>/dev/null || echo "absent"
-          echo "--- find sdkmanager ---"
-          find / -name sdkmanager -type f 2>/dev/null | head -20
-          echo "--- find aapt2 ---"
-          find / -name aapt2 -type f 2>/dev/null | head -10
-          echo "--- java ---"
-          java -version 2>&1 | head -2
-
   build:
-    needs: probe
+    name: Build APK
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      - name: Build Debug APK
-        run: ./gradlew assembleDebug --no-daemon --stacktrace
+
+      # ubuntu-latest 镜像已预装 Android SDK，但 sdkmanager 不在 PATH 中
+      - name: Install Android SDK components
+        run: |
+          set -x
+          SDK=/usr/local/lib/android/sdk
+          SM="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          test -x "$SM" || { echo "sdkmanager not found"; exit 1; }
+          yes | "$SM" --licenses >/dev/null 2>&1 || true
+          "$SM" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Unit tests
+        run: ./gradlew test --no-daemon
+
+      - name: Assemble Debug
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Assemble Release
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Upload APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: ninja-bypass-apk
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
