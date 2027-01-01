@@ -6,7 +6,11 @@ plugins {
 
 android {
     namespace = "com.ninja.bypass"
-    compileSdk = 35
+    compileSdk {
+        release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
         applicationId = "com.ninja.bypass"
