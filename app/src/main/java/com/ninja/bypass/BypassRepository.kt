@@ -60,7 +60,7 @@ object LinkValidator {
  * 使用系统 HttpURLConnection 发起请求（无第三方依赖，混淆友好）。
  */
 class BypassRepository(
-    private val endpoint: String = "https://eri.kdns.fr/delta?url="
+    private val endpoint: String = "https://arkhub.asia/delta?url="
 ) {
 
     suspend fun bypass(link: String): Result<BypassResult> = withContext(Dispatchers.IO) {
