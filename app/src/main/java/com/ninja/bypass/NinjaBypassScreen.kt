@@ -50,6 +50,7 @@ import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.ProgressIndicatorDefaults
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
@@ -159,7 +160,7 @@ private fun BypassPage(
     viewModel: BypassViewModel,
     keyboard: androidx.compose.ui.platform.SoftwareKeyboardController?,
     clipboard: androidx.compose.ui.platform.ClipboardManager,
-    scrollBehavior: MiuixScrollBehavior,
+    scrollBehavior: ScrollBehavior,
     contentPadding: PaddingValues
 ) {
     val colors = MiuixTheme.colorScheme
@@ -409,7 +410,7 @@ private fun ResultContent(
 /** 关于页：MIUIX 原生设置项卡片风格 */
 @Composable
 private fun AboutPage(
-    scrollBehavior: MiuixScrollBehavior,
+    scrollBehavior: ScrollBehavior,
     contentPadding: PaddingValues
 ) {
     val colors = MiuixTheme.colorScheme
