@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -28,6 +29,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.AnnotatedString
@@ -39,16 +42,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.ProgressIndicatorDefaults
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTopAppBar
+import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
@@ -57,10 +61,12 @@ import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassNavigationBar
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
+import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.InfoFill
 import top.yukonga.miuix.kmp.icon.symbol.SecurityBolt
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
+import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -68,8 +74,13 @@ private const val TAB_BYPASS = 0
 private const val TAB_ABOUT = 1
 
 /**
- * 忍者绕过主界面（MIUIX 0.9.5）。
- * 顶部小标题栏 + 分页内容 + 底部悬浮液态玻璃导航栏（GlassNavigationBar）。
+ * 忍者绕过主界面（MIUIX 0.9.5 原生风格）。
+ *
+ * 结构照 KernelSU 的 Miuix 页面：
+ *  - GlassTopAppBar：滚动时收缩的标题栏，内容从它下方滑过，带玻璃背景
+ *  - Card + BasicComponent：MIUIX 典型的设置项/信息项卡片
+ *  - SmallTitle：分组标题
+ *  - GlassNavigationBar：底部悬浮液态玻璃导航栏 + 一个 layerBackdrop 采样内容层
  */
 @Composable
 fun NinjaBypassScreen(
@@ -81,33 +92,25 @@ fun NinjaBypassScreen(
 
     val colors = MiuixTheme.colorScheme
     var selectedTab by remember { mutableIntStateOf(TAB_BYPASS) }
+    val scrollBehavior = MiuixScrollBehavior()
 
-    // 给玻璃导航栏做背景采样的图层（模糊需要跑马灯 shader，低端机自动降级）
+    // 玻璃需要采样下层内容：内容层打 layerBackdrop，顶栏/底栏拿 backdrop
     val backdrop = rememberLayerBackdrop(backgroundColor = colors.surface)
     val blurEnabled = remember { isRuntimeShaderSupported() }
 
     Scaffold(
         containerColor = colors.background,
         topBar = {
-            SmallTopAppBar(
+            GlassTopAppBar(
                 title = if (selectedTab == TAB_BYPASS) "忍者绕过" else "关于",
-                navigationIcon = {
-                    Icon(
-                        imageVector = MiuixIcons.Symbol.SecurityBolt.toImageVector(),
-                        contentDescription = null,
-                        tint = colors.primary,
-                        modifier = Modifier.padding(start = 16.dp, end = 4.dp)
-                    )
-                }
+                subtitle = if (selectedTab == TAB_BYPASS) "仅支持 DELTA" else "Shuang",
+                scrollBehavior = scrollBehavior,
+                backdrop = if (blurEnabled) backdrop else null
             )
         }
     ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) {
-            // 内容层（玻璃栏从这一层采样）
+        Box(modifier = Modifier.fillMaxSize()) {
+            // 内容层（玻璃栏从这里采样）
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -118,13 +121,15 @@ fun NinjaBypassScreen(
                         state = state,
                         viewModel = viewModel,
                         keyboard = keyboard,
-                        clipboard = clipboard
+                        clipboard = clipboard,
+                        scrollBehavior = scrollBehavior,
+                        contentPadding = innerPadding
                     )
-                    else -> AboutPage()
+                    else -> AboutPage(scrollBehavior = scrollBehavior, contentPadding = innerPadding)
                 }
             }
 
-            // 悬浮液态玻璃底部导航栏
+            // 底部悬浮液态玻璃导航栏
             GlassNavigationBar(
                 items = listOf(
                     GlassNavigationItem(
@@ -153,146 +158,124 @@ private fun BypassPage(
     state: BypassUiState,
     viewModel: BypassViewModel,
     keyboard: androidx.compose.ui.platform.SoftwareKeyboardController?,
-    clipboard: androidx.compose.ui.platform.ClipboardManager
+    clipboard: androidx.compose.ui.platform.ClipboardManager,
+    scrollBehavior: MiuixScrollBehavior,
+    contentPadding: PaddingValues
 ) {
     val colors = MiuixTheme.colorScheme
     val textStyles = MiuixTheme.textStyles
 
-    Column(
+    LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp)
+            .nestedScroll(scrollBehavior.nestedScrollConnection),
+        contentPadding = PaddingValues(
+            start = 12.dp,
+            end = 12.dp,
+            top = contentPadding.calculateTopPadding() + 8.dp,
+            bottom = contentPadding.calculateBottomPadding() + 110.dp
+        )
     ) {
-        Spacer(Modifier.height(8.dp))
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
 
-        // ============ 输入卡片 ============
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            cornerRadius = 16.dp,
-            insideMargin = PaddingValues(16.dp),
-            colors = CardDefaults.defaultColors(
-                color = colors.surfaceContainer,
-                contentColor = colors.onSurfaceContainer
-            )
-        ) {
-            Text(
-                text = "目标链接",
-                style = textStyles.subtitle,
-                color = colors.onSurfaceVariantSummary
-            )
-            Spacer(Modifier.height(8.dp))
-            TextField(
-                value = state.input,
-                onValueChange = viewModel::onInputChange,
-                modifier = Modifier.fillMaxWidth(),
-                label = "粘贴链接",
-                useLabelAsPlaceholder = true,
-                colors = TextFieldDefaults.textFieldColors(
-                    backgroundColor = colors.secondaryContainer,
-                    labelColor = colors.onSecondaryContainer,
-                    borderColor = if (state.inputError != null) colors.error else colors.primary
-                ),
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(
-                    onDone = {
-                        keyboard?.hide()
-                        viewModel.onBypassClick()
+                // ============ 链接输入 ============
+                SmallTitle(text = "目标链接")
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        TextField(
+                            value = state.input,
+                            onValueChange = viewModel::onInputChange,
+                            modifier = Modifier.fillMaxWidth(),
+                            label = "粘贴链接",
+                            useLabelAsPlaceholder = true,
+                            colors = TextFieldDefaults.textFieldColors(
+                                backgroundColor = colors.secondaryContainer,
+                                labelColor = colors.onSecondaryContainer,
+                                borderColor = if (state.inputError != null) colors.error else colors.primary
+                            ),
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                            keyboardActions = KeyboardActions(
+                                onDone = {
+                                    keyboard?.hide()
+                                    viewModel.onBypassClick()
+                                }
+                            )
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = state.inputError ?: "仅支持 DELTA",
+                            style = textStyles.footnote1,
+                            color = if (state.inputError != null) colors.error else colors.onSurfaceVariantSummary
+                        )
                     }
-                )
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = state.inputError ?: "仅支持 DELTA",
-                style = textStyles.footnote1,
-                color = if (state.inputError != null) colors.error else colors.onSurfaceVariantSummary
-            )
-        }
-
-        Spacer(Modifier.height(16.dp))
-
-        // ============ 绕过按钮 ============
-        Button(
-            onClick = {
-                keyboard?.hide()
-                viewModel.onBypassClick()
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(52.dp),
-            enabled = !state.loading,
-            cornerRadius = 16.dp,
-            colors = ButtonDefaults.buttonColorsPrimary()
-        ) {
-            if (state.loading) {
-                CircularProgressIndicator(
-                    size = 18.dp,
-                    strokeWidth = 2.dp,
-                    colors = ProgressIndicatorDefaults.progressIndicatorColors(
-                        foregroundColor = colors.onPrimary,
-                        backgroundColor = colors.onPrimary.copy(alpha = 0.25f)
-                    )
-                )
-                Spacer(Modifier.width(10.dp))
-                Text(text = "请求中…", color = colors.onPrimary)
-            } else {
-                Text(
-                    text = "绕  过",
-                    color = colors.onPrimary,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 3.sp
-                )
-            }
-        }
-
-        Spacer(Modifier.height(16.dp))
-
-        // ============ 结果区 ============
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            cornerRadius = 16.dp,
-            insideMargin = PaddingValues(16.dp),
-            colors = CardDefaults.defaultColors(
-                color = colors.surfaceContainer,
-                contentColor = colors.onSurfaceContainer
-            )
-        ) {
-            Text(
-                text = "结果",
-                style = textStyles.title4,
-                color = colors.onSurface
-            )
-            Spacer(Modifier.height(12.dp))
-
-            when {
-                state.loading -> LoadingIndicator()
-
-                state.failureMessage != null -> Text(
-                    text = state.failureMessage ?: "",
-                    style = textStyles.body1,
-                    color = colors.error
-                )
-
-                state.result != null -> {
-                    val result = state.result
-                    if (result != null) ResultContent(
-                        result = result,
-                        onCopy = { text -> clipboard.setText(AnnotatedString(text)) }
-                    )
                 }
 
-                else -> Text(
-                    text = "等待输入…",
-                    style = textStyles.body1,
-                    color = colors.onSurfaceVariantSummary
-                )
+                // ============ 绕过按钮 ============
+                Button(
+                    onClick = {
+                        keyboard?.hide()
+                        viewModel.onBypassClick()
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
+                    enabled = !state.loading,
+                    cornerRadius = 16.dp,
+                    colors = ButtonDefaults.buttonColorsPrimary()
+                ) {
+                    if (state.loading) {
+                        CircularProgressIndicator(
+                            size = 18.dp,
+                            strokeWidth = 2.dp,
+                            colors = ProgressIndicatorDefaults.progressIndicatorColors(
+                                foregroundColor = colors.onPrimary,
+                                backgroundColor = colors.onPrimary.copy(alpha = 0.25f)
+                            )
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(text = "请求中…", color = colors.onPrimary)
+                    } else {
+                        Text(
+                            text = "绕  过",
+                            color = colors.onPrimary,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 3.sp
+                        )
+                    }
+                }
+
+                // ============ 结果 ============
+                SmallTitle(text = "结果")
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                        when {
+                            state.loading -> LoadingIndicator()
+
+                            state.failureMessage != null -> BasicComponent(
+                                title = "请求失败",
+                                summary = state.failureMessage ?: "",
+                                titleColor = top.yukonga.miuix.kmp.basic.BasicComponentDefaults.titleColor(colors.error),
+                                summaryColor = top.yukonga.miuix.kmp.basic.BasicComponentDefaults.summaryColor(colors.error)
+                            )
+
+                            state.result != null -> {
+                                val result = state.result
+                                if (result != null) ResultContent(result = result, onCopy = { text ->
+                                    clipboard.setText(AnnotatedString(text))
+                                })
+                            }
+
+                            else -> BasicComponent(
+                                title = "等待输入",
+                                summary = "粘贴 DELTA 链接后点击“绕过”"
+                            )
+                        }
+                    }
+                }
             }
         }
-
-        // 给悬浮玻璃栏留出空间
-        Spacer(Modifier.height(110.dp))
-        Spacer(Modifier.navigationBarsPadding())
     }
 }
 
@@ -301,14 +284,13 @@ private fun BypassPage(
 private fun LoadingIndicator() {
     val colors = MiuixTheme.colorScheme
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 20.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        CircularProgressIndicator(
-            size = 32.dp,
-            strokeWidth = 3.dp
-        )
+        CircularProgressIndicator(size = 30.dp, strokeWidth = 3.dp)
         Spacer(Modifier.height(12.dp))
         Text(
             text = "正在请求接口…",
@@ -320,8 +302,8 @@ private fun LoadingIndicator() {
 
 /**
  * 结构化结果：
- *  - 卡密(key)：独立卡片 + 右侧复制按钮（重点）
- *  - 作者 / QQ群：次要信息
+ *  - 卡密(key)：BasicComponent 标题 + 独立高亮块 + 复制按钮
+ *  - 作者 / QQ群：普通 BasicComponent 行
  */
 @Composable
 private fun ResultContent(
@@ -331,158 +313,154 @@ private fun ResultContent(
     val colors = MiuixTheme.colorScheme
     val textStyles = MiuixTheme.textStyles
 
-    Column {
-        val error = result.error
-        if (!error.isNullOrEmpty()) {
-            Text(
-                text = error,
-                style = textStyles.body1,
-                color = colors.error
-            )
-            Spacer(Modifier.height(12.dp))
-        }
+    val error = result.error
+    if (!error.isNullOrEmpty()) {
+        BasicComponent(
+            title = "接口返回错误",
+            summary = error,
+            titleColor = top.yukonga.miuix.kmp.basic.BasicComponentDefaults.titleColor(colors.error),
+            summaryColor = top.yukonga.miuix.kmp.basic.BasicComponentDefaults.summaryColor(colors.error)
+        )
+    }
 
-        val key = result.key
-        if (key.isNullOrEmpty()) {
-            Surface(
-                color = colors.surfaceContainerHigh,
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth()
+    val key = result.key
+    if (key.isNullOrEmpty()) {
+        BasicComponent(title = "卡密", summary = "未获取到卡密")
+    } else {
+        // 卡密商所在的块：MIUIX 风格的圆角高亮 + 右侧复制圆钮
+        Surface(
+            color = colors.primaryContainer,
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 6.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 8.dp, top = 14.dp, bottom = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "未获取到卡密",
-                    style = textStyles.body2,
-                    color = colors.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(16.dp)
-                )
-            }
-        } else {
-            Surface(
-                color = colors.primaryContainer,
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "卡密",
+                        style = textStyles.footnote2,
+                        color = colors.onPrimaryContainer.copy(alpha = 0.75f)
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    SelectionContainer {
                         Text(
-                            text = "卡密",
-                            style = textStyles.footnote2,
-                            color = colors.onPrimaryContainer.copy(alpha = 0.75f)
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        SelectionContainer {
-                            Text(
-                                text = key,
-                                style = textStyles.body1,
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Medium,
-                                color = colors.onPrimaryContainer,
-                                maxLines = 1,
-                                overflow = TextOverflow.Visible
-                            )
-                        }
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    IconButton(
-                        onClick = { onCopy(key) },
-                        modifier = Modifier.size(40.dp),
-                        backgroundColor = colors.primary,
-                        cornerRadius = 20.dp
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.ContentCopy,
-                            contentDescription = "复制卡密",
-                            tint = colors.onPrimary,
-                            modifier = Modifier.size(20.dp)
+                            text = key,
+                            style = textStyles.body1,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Medium,
+                            color = colors.onPrimaryContainer,
+                            maxLines = 1,
+                            overflow = TextOverflow.Visible
                         )
                     }
                 }
-            }
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(text = "作者", style = textStyles.footnote1, color = colors.onSurfaceVariantSummary)
-            Spacer(Modifier.width(8.dp))
-            Text(text = result.author, style = textStyles.body2, color = colors.onSurface)
-        }
-
-        Spacer(Modifier.height(6.dp))
-
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(text = "QQ群", style = textStyles.footnote1, color = colors.onSurfaceVariantSummary)
-            Spacer(Modifier.width(8.dp))
-            Text(text = result.qqGroup, style = textStyles.body2, color = colors.onSurface)
-            Spacer(Modifier.width(4.dp))
-            if (result.qqGroup.isNotEmpty() && result.qqGroup != "-") {
+                Spacer(Modifier.width(8.dp))
                 IconButton(
-                    onClick = { onCopy(result.qqGroup) },
-                    modifier = Modifier.size(28.dp),
-                    cornerRadius = 14.dp
+                    onClick = { onCopy(key) },
+                    modifier = Modifier.size(40.dp),
+                    backgroundColor = colors.primary,
+                    cornerRadius = 20.dp
                 ) {
                     Icon(
                         imageVector = Icons.Filled.ContentCopy,
-                        contentDescription = "复制QQ群",
-                        tint = colors.onSurfaceVariantSummary,
-                        modifier = Modifier.size(15.dp)
+                        contentDescription = "复制卡密",
+                        tint = colors.onPrimary,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }
         }
     }
+
+    // 作者 / QQ群：MIUIX 标准设置项样式
+    BasicComponent(
+        title = "作者",
+        summary = result.author
+    )
+
+    BasicComponent(
+        title = "QQ群",
+        summary = result.qqGroup,
+        endActions = {
+            if (result.qqGroup.isNotEmpty() && result.qqGroup != "-") {
+                IconButton(
+                    onClick = { onCopy(result.qqGroup) },
+                    modifier = Modifier.size(36.dp),
+                    cornerRadius = 18.dp
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.ContentCopy,
+                        contentDescription = "复制QQ群",
+                        tint = colors.onSurfaceVariantSummary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+        }
+    )
 }
 
-/** 关于页 */
+/** 关于页：MIUIX 原生设置项卡片风格 */
 @Composable
-private fun AboutPage() {
+private fun AboutPage(
+    scrollBehavior: MiuixScrollBehavior,
+    contentPadding: PaddingValues
+) {
     val colors = MiuixTheme.colorScheme
     val textStyles = MiuixTheme.textStyles
 
-    Column(
+    LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp)
+            .nestedScroll(scrollBehavior.nestedScrollConnection),
+        contentPadding = PaddingValues(
+            start = 12.dp,
+            end = 12.dp,
+            top = contentPadding.calculateTopPadding() + 8.dp,
+            bottom = contentPadding.calculateBottomPadding() + 110.dp
+        )
     ) {
-        Spacer(Modifier.height(8.dp))
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
 
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            cornerRadius = 16.dp,
-            insideMargin = PaddingValues(16.dp),
-            colors = CardDefaults.defaultColors(
-                color = colors.surfaceContainer,
-                contentColor = colors.onSurfaceContainer
-            )
-        ) {
-            Text(text = "忍者绕过", style = textStyles.title4, color = colors.onSurface)
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = "接口：https://arkhub.asia/delta",
-                style = textStyles.body2,
-                color = colors.onSurfaceVariantSummary
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = "仅支持 DELTA 链接（https://auth.platorelay.com/a?d= 开头）",
-                style = textStyles.body2,
-                color = colors.onSurfaceVariantSummary
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = "版本 1.0.0 · MIUIX 0.9.5 · Kotlin 2.5.0 · compileSdk 37.2",
-                style = textStyles.footnote1,
-                color = colors.onSurfaceVariantSummary
-            )
+                SmallTitle(text = "信息")
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column {
+                        BasicComponent(
+                            title = "作者",
+                            summary = "Shuang"
+                        )
+                        BasicComponent(
+                            title = "版本",
+                            summary = "1.0.0"
+                        )
+                        BasicComponent(
+                            title = "接口",
+                            summary = "https://arkhub.asia/delta"
+                        )
+                    }
+                }
+
+                SmallTitle(text = "说明")
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column {
+                        BasicComponent(
+                            title = "支持的链接",
+                            summary = "仅支持 DELTA（https://auth.platorelay.com/a?d= 开头）"
+                        )
+                        BasicComponent(
+                            title = "构建信息",
+                            summary = "MIUIX 0.9.5-rc08 · Kotlin 2.5.0 · compileSdk 37.2"
+                        )
+                    }
+                }
+            }
         }
-
-        Spacer(Modifier.height(110.dp))
-        Spacer(Modifier.navigationBarsPadding())
     }
 }
