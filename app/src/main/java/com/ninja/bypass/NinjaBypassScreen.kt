@@ -608,7 +608,12 @@ private fun DeltaPage(
                                 enabled = !downloadState.downloading,
                                 cornerRadius = 14.dp,
                                 colors = ButtonDefaults.buttonColorsPrimary(),
-                                modifier = Modifier.height(36.dp)
+                                // 不要用 Modifier.height 去压 Button：它自带的 insideMargin
+                                // 上下各 13dp，强行压到 36dp 会把文字挤掉。这里只收紧 insideMargin。
+                                insideMargin = PaddingValues(
+                                    horizontal = 16.dp,
+                                    vertical = 9.dp
+                                )
                             ) {
                                 Text(
                                     text = when {
