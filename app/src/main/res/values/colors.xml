@@ -5,4 +5,7 @@
     <color name="md_theme_light_on_surface">#1C1B1F</color>
     <color name="md_theme_dark_surface">#1C1B1F</color>
     <color name="md_theme_dark_on_surface">#E6E1E5</color>
+    <!-- 开屏动画用色（照搬 KernelSU 资源，颜色换成我们的 MIUI 蓝） -->
+    <color name="ic_launcher_foreground">#FF3482FF</color>
+    <color name="ic_splash_background">#FFFFFFFF</color>
 </resources>

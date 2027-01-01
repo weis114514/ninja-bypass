@@ -12,4 +12,13 @@
         <item name="android:windowBackground">@color/md_theme_light_surface</item>
         <item name="android:windowLightStatusBar">true</item>
     </style>
+
+    <!-- 开屏主题：照搬 KernelSU（androidx.core:core-splashscreen + 拼图 AVD 动画） -->
+    <style name="Theme.NinjaBypass.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/md_theme_light_surface</item>
+        <item name="windowSplashScreenIconBackgroundColor">@color/ic_splash_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_splash</item>
+        <item name="windowSplashScreenAnimationDuration">500</item>
+        <item name="postSplashScreenTheme">@style/Theme.NinjaBypass</item>
+    </style>
 </resources>

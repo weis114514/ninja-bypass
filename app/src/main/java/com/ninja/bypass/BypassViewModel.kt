@@ -1,7 +1,9 @@
 package com.ninja.bypass
 
-import androidx.lifecycle.ViewModel
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -17,26 +19,88 @@ data class BypassUiState(
     val inputError: String? = null,
     val loading: Boolean = false,
     val result: BypassResult? = null,
-    val failureMessage: String? = null
+    val failureMessage: String? = null,
+    /** 历史记录（最新在前） */
+    val history: List<HistoryEntry> = emptyList(),
+    /** 最近一次请求得到的公益剩余文案，接口没返回则为 null */
+    val quotaText: String? = null
 ) {
     /** 是否显示错误样式 */
     val isError: Boolean get() = failureMessage != null || (result != null && !result.isSuccess)
 }
 
-class BypassViewModel(
-    private val repository: BypassRepository = BypassRepository()
-) : ViewModel() {
+class BypassViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val _uiState = MutableStateFlow(BypassUiState())
+    private val repository = BypassRepository()
+    private val historyStore = HistoryStore(application)
+    private val downloader = AppDownloader(application)
+
+    private val _uiState = MutableStateFlow(BypassUiState(history = historyStore.load()))
     val uiState: StateFlow<BypassUiState> = _uiState.asStateFlow()
+
+    /** Delta 安装包的下载状态 */
+    val downloadState: StateFlow<DownloadState> = downloader.state
+
+    private var polling = false
+
+    /** 点「下载」：交给系统 DownloadManager 在应用内下载 Delta 安装包 */
+    fun onDownloadClick() {
+        val started = downloader.start()
+        if (started) startPolling()
+    }
+
+    /** 取消下载 */
+    fun onCancelDownload() {
+        downloader.cancel()
+    }
+
+    /** 下载完成后调起安装器 */
+    fun onInstallClick() {
+        downloader.install()
+    }
+
+    /** 轮询下载进度（DownloadManager 没有回调，只能查） */
+    private fun startPolling() {
+        if (polling) return
+        polling = true
+        viewModelScope.launch {
+            try {
+                while (downloader.isDownloading) {
+                    downloader.poll()
+                    delay(400L)
+                }
+                // 收尾再查一次，避免刚好错过最后一次状态
+                downloader.poll()
+            } finally {
+                polling = false
+            }
+        }
+    }
 
     fun onInputChange(value: String) {
         _uiState.update {
-            it.copy(
-                input = value,
-                inputError = null
-            )
+            it.copy(input = value, inputError = null)
         }
+    }
+
+    /** 一键清空输入框 */
+    fun onClearInput() {
+        _uiState.update { it.copy(input = "", inputError = null) }
+    }
+
+    /** 从历史记录回填输入框 */
+    fun onSelectHistory(entry: HistoryEntry) {
+        _uiState.update { it.copy(input = entry.link, inputError = null) }
+    }
+
+    fun onRemoveHistory(entry: HistoryEntry) {
+        val left = historyStore.remove(entry.link)
+        _uiState.update { it.copy(history = left) }
+    }
+
+    fun onClearHistory() {
+        val left = historyStore.clear()
+        _uiState.update { it.copy(history = left) }
     }
 
     fun onBypassClick() {
@@ -62,7 +126,25 @@ class BypassViewModel(
             _uiState.update { state ->
                 outcome.fold(
                     onSuccess = { result ->
-                        state.copy(loading = false, result = result, failureMessage = null)
+                        // 只有真的拿到卡密才写历史
+                        val newHistory = if (!result.key.isNullOrEmpty()) {
+                            historyStore.add(
+                                HistoryEntry(
+                                    link = link,
+                                    author = result.author,
+                                    key = result.key,
+                                    qqGroup = result.qqGroup,
+                                    timestamp = System.currentTimeMillis()
+                                )
+                            )
+                        } else state.history
+                        state.copy(
+                            loading = false,
+                            result = result,
+                            failureMessage = null,
+                            history = newHistory,
+                            quotaText = result.remainingText
+                        )
                     },
                     onFailure = { error ->
                         state.copy(

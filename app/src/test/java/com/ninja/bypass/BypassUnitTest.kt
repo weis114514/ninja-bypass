@@ -79,6 +79,24 @@ class BypassResultTest {
     }
 
     @Test
+    fun `parse quota fields`() {
+        val json = """
+            {"author":"Shuang","error":"链接格式无效 / Malformed link","key":null,"qq_group":"172622971","remaining_seconds":null,"remaining_text":"公益剩余 89 条","quota_left":89}
+        """.trimIndent()
+        val result = BypassResult.parse(json)
+        assertEquals("公益剩余 89 条", result.remainingText)
+        assertEquals(89, result.quotaLeft)
+    }
+
+    @Test
+    fun `parse missing quota fields yields null`() {
+        val json = """{"author":"Shuang","key":"K","qq_group":"1"}"""
+        val result = BypassResult.parse(json)
+        assertNull(result.remainingText)
+        assertNull(result.quotaLeft)
+    }
+
+    @Test
     fun `render includes all fields`() {
         val result = BypassResult(
             author = "Shuang",
