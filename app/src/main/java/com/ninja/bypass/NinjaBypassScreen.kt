@@ -1,5 +1,6 @@
 package com.ninja.bypass
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,6 +46,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
+import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -66,6 +68,7 @@ import top.yukonga.miuix.kmp.glass.GlassNavigationBar
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Download
 import top.yukonga.miuix.kmp.icon.symbol.InfoFill
 import top.yukonga.miuix.kmp.icon.symbol.SecurityBolt
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
@@ -73,7 +76,8 @@ import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private const val TAB_BYPASS = 0
-private const val TAB_ABOUT = 1
+private const val TAB_DELTA = 1
+private const val TAB_ABOUT = 2
 
 /**
  * 忍者绕过主界面（MIUIX 0.9.5 原生风格）。
@@ -85,6 +89,7 @@ fun NinjaBypassScreen(
     viewModel: BypassViewModel = viewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val downloadState by viewModel.downloadState.collectAsStateWithLifecycle()
     val keyboard = LocalSoftwareKeyboardController.current
     val clipboard = LocalClipboardManager.current
 
@@ -99,8 +104,16 @@ fun NinjaBypassScreen(
         containerColor = colors.background,
         topBar = {
             GlassTopAppBar(
-                title = if (selectedTab == TAB_BYPASS) "忍者绕过" else "关于",
-                subtitle = state.quotaText ?: if (selectedTab == TAB_BYPASS) "仅支持 DELTA" else "Shuang",
+                title = when (selectedTab) {
+                    TAB_BYPASS -> "忍者绕过"
+                    TAB_DELTA -> "Delta"
+                    else -> "关于"
+                },
+                subtitle = when (selectedTab) {
+                    TAB_BYPASS -> state.quotaText ?: "仅支持 DELTA"
+                    TAB_DELTA -> "安装包下载"
+                    else -> "Shuang"
+                },
                 scrollBehavior = scrollBehavior,
                 backdrop = if (blurEnabled) backdrop else null,
                 actions = {
@@ -148,6 +161,14 @@ fun NinjaBypassScreen(
                         scrollBehavior = scrollBehavior,
                         contentPadding = innerPadding
                     )
+                    TAB_DELTA -> DeltaPage(
+                        downloadState = downloadState,
+                        onDownloadClick = viewModel::onDownloadClick,
+                        onCancelDownload = viewModel::onCancelDownload,
+                        onInstallClick = viewModel::onInstallClick,
+                        scrollBehavior = scrollBehavior,
+                        contentPadding = innerPadding
+                    )
                     else -> AboutPage(scrollBehavior = scrollBehavior, contentPadding = innerPadding)
                 }
             }
@@ -157,6 +178,10 @@ fun NinjaBypassScreen(
                     GlassNavigationItem(
                         icon = MiuixIcons.Symbol.SecurityBolt.toImageVector(),
                         label = "绕过"
+                    ),
+                    GlassNavigationItem(
+                        icon = MiuixIcons.Symbol.Download.toImageVector(),
+                        label = "Delta"
                     ),
                     GlassNavigationItem(
                         icon = MiuixIcons.Symbol.InfoFill.toImageVector(),
@@ -536,5 +561,150 @@ private fun AboutPage(
                 }
             }
         }
+    }
+}
+
+/**
+ * Delta 页：一栏「Delta」，右边一个「下载」按钮。
+ * 点击后直接把请求交给系统 DownloadManager，在应用内拉取安装包。
+ */
+@Composable
+private fun DeltaPage(
+    downloadState: DownloadState,
+    onDownloadClick: () -> Unit,
+    onCancelDownload: () -> Unit,
+    onInstallClick: () -> Unit,
+    scrollBehavior: ScrollBehavior,
+    contentPadding: PaddingValues
+) {
+    val colors = MiuixTheme.colorScheme
+    val textStyles = MiuixTheme.textStyles
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .nestedScroll(scrollBehavior.nestedScrollConnection),
+        contentPadding = PaddingValues(
+            start = 12.dp,
+            end = 12.dp,
+            top = contentPadding.calculateTopPadding() + 8.dp,
+            bottom = contentPadding.calculateBottomPadding() + 110.dp
+        )
+    ) {
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+
+                SmallTitle(text = "下载")
+
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    BasicComponent(
+                        title = DeltaLinks.DISPLAY_NAME,
+                        summary = DeltaLinks.FILE_NAME,
+                        endActions = {
+                            Button(
+                                onClick = {
+                                    if (downloadState.done) onInstallClick() else onDownloadClick()
+                                },
+                                enabled = !downloadState.downloading,
+                                cornerRadius = 14.dp,
+                                colors = ButtonDefaults.buttonColorsPrimary(),
+                                modifier = Modifier.height(36.dp)
+                            ) {
+                                Text(
+                                    text = when {
+                                        downloadState.downloading -> "下载中 ${downloadState.percent}%"
+                                        downloadState.done -> "安装"
+                                        else -> "下载"
+                                    },
+                                    color = colors.onPrimary,
+                                    style = textStyles.footnote1
+                                )
+                            }
+                        }
+                    )
+                }
+
+                // 进度条：只有下载中才显示
+                if (downloadState.downloading) {
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            LinearProgressIndicator(
+                                progress = downloadState.progress,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "${downloadState.percent}%   " +
+                                        "${formatBytes(downloadState.downloadedBytes)}" +
+                                        (if (downloadState.totalBytes > 0)
+                                            " / ${formatBytes(downloadState.totalBytes)}" else ""),
+                                    style = textStyles.footnote1,
+                                    color = colors.onSurfaceVariantSummary,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    text = "取消",
+                                    style = textStyles.footnote1,
+                                    color = colors.error,
+                                    modifier = Modifier
+                                        .clickable { onCancelDownload() }
+                                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // 结果 / 错误提示
+                val error = downloadState.error
+                val message = downloadState.message
+                if (error != null || (message != null && !downloadState.downloading)) {
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column {
+                            if (error != null) {
+                                BasicComponent(
+                                    title = "下载失败",
+                                    summary = error,
+                                    titleColor = BasicComponentDefaults.titleColor(colors.error),
+                                    summaryColor = BasicComponentDefaults.summaryColor(colors.error)
+                                )
+                            } else if (message != null) {
+                                BasicComponent(
+                                    title = if (downloadState.done) "下载完成" else "提示",
+                                    summary = message
+                                )
+                            }
+                        }
+                    }
+                }
+
+                SmallTitle(text = "说明")
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column {
+                        BasicComponent(title = "地址", summary = DeltaLinks.APK_URL)
+                        BasicComponent(title = "保存位置", summary = "/Download/${DeltaLinks.FILE_NAME}")
+                        BasicComponent(title = "大小", summary = "约 165 MB")
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** 字节数格式化：165.2 MB */
+private fun formatBytes(bytes: Long): String {
+    if (bytes <= 0L) return "0 B"
+    val kb = 1024.0
+    val mb = kb * 1024
+    val gb = mb * 1024
+    return when {
+        bytes >= gb -> "%.2f GB".format(bytes / gb)
+        bytes >= mb -> "%.1f MB".format(bytes / mb)
+        bytes >= kb -> "%.1f KB".format(bytes / kb)
+        else -> "$bytes B"
     }
 }

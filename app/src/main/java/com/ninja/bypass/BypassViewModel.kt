@@ -3,6 +3,7 @@ package com.ninja.bypass
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -32,9 +33,49 @@ class BypassViewModel(application: Application) : AndroidViewModel(application) 
 
     private val repository = BypassRepository()
     private val historyStore = HistoryStore(application)
+    private val downloader = AppDownloader(application)
 
     private val _uiState = MutableStateFlow(BypassUiState(history = historyStore.load()))
     val uiState: StateFlow<BypassUiState> = _uiState.asStateFlow()
+
+    /** Delta 安装包的下载状态 */
+    val downloadState: StateFlow<DownloadState> = downloader.state
+
+    private var polling = false
+
+    /** 点「下载」：交给系统 DownloadManager 在应用内下载 Delta 安装包 */
+    fun onDownloadClick() {
+        val started = downloader.start()
+        if (started) startPolling()
+    }
+
+    /** 取消下载 */
+    fun onCancelDownload() {
+        downloader.cancel()
+    }
+
+    /** 下载完成后调起安装器 */
+    fun onInstallClick() {
+        downloader.install()
+    }
+
+    /** 轮询下载进度（DownloadManager 没有回调，只能查） */
+    private fun startPolling() {
+        if (polling) return
+        polling = true
+        viewModelScope.launch {
+            try {
+                while (downloader.isDownloading) {
+                    downloader.poll()
+                    delay(400L)
+                }
+                // 收尾再查一次，避免刚好错过最后一次状态
+                downloader.poll()
+            } finally {
+                polling = false
+            }
+        }
+    }
 
     fun onInputChange(value: String) {
         _uiState.update {
