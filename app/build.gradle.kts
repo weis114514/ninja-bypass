@@ -107,6 +107,9 @@ dependencies {
     implementation(libs.androidx.material3)
     implementation(libs.androidx.material.icons.extended)
     implementation(libs.miuix.ui)
+    implementation(libs.miuix.glass)
+    implementation(libs.miuix.blur)
+    implementation(libs.miuix.material)
 
     testImplementation(libs.junit)
     testImplementation(libs.org.json)
