@@ -414,7 +414,6 @@ private fun AboutPage(
     contentPadding: PaddingValues
 ) {
     val colors = MiuixTheme.colorScheme
-    val textStyles = MiuixTheme.textStyles
 
     LazyColumn(
         modifier = Modifier
@@ -448,19 +447,6 @@ private fun AboutPage(
                     }
                 }
 
-                SmallTitle(text = "说明")
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column {
-                        BasicComponent(
-                            title = "支持的链接",
-                            summary = "仅支持 DELTA（https://auth.platorelay.com/a?d= 开头）"
-                        )
-                        BasicComponent(
-                            title = "构建信息",
-                            summary = "MIUIX 0.9.5-rc08 · Kotlin 2.5.0 · compileSdk 37.2"
-                        )
-                    }
-                }
             }
         }
     }
