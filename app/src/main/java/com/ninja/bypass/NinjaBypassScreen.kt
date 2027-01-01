@@ -52,6 +52,7 @@ import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.basic.TextFieldDefaults
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassNavigationBar
@@ -187,8 +188,11 @@ private fun BypassPage(
                 modifier = Modifier.fillMaxWidth(),
                 label = "粘贴链接",
                 useLabelAsPlaceholder = true,
-                backgroundColor = colors.secondaryContainer,
-                borderColor = if (state.inputError != null) colors.error else colors.primary,
+                colors = TextFieldDefaults.textFieldColors(
+                    backgroundColor = colors.secondaryContainer,
+                    labelColor = colors.onSecondaryContainer,
+                    borderColor = if (state.inputError != null) colors.error else colors.primary
+                ),
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(

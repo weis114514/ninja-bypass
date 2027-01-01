@@ -110,6 +110,7 @@ dependencies {
     implementation(libs.miuix.glass)
     implementation(libs.miuix.blur)
     implementation(libs.miuix.material)
+    implementation(libs.miuix.icons.symbol)
 
     testImplementation(libs.junit)
     testImplementation(libs.org.json)
