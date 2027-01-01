@@ -9,19 +9,21 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -29,7 +31,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -43,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -50,9 +52,9 @@ import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.ProgressIndicatorDefaults
 import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.Text
@@ -67,7 +69,6 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.InfoFill
 import top.yukonga.miuix.kmp.icon.symbol.SecurityBolt
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
-import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -76,15 +77,11 @@ private const val TAB_ABOUT = 1
 
 /**
  * 忍者绕过主界面（MIUIX 0.9.5 原生风格）。
- *
- * 结构照 KernelSU 的 Miuix 页面：
- *  - GlassTopAppBar：滚动时收缩的标题栏，内容从它下方滑过，带玻璃背景
- *  - Card + BasicComponent：MIUIX 典型的设置项/信息项卡片
- *  - SmallTitle：分组标题
- *  - GlassNavigationBar：底部悬浮液态玻璃导航栏 + 一个 layerBackdrop 采样内容层
  */
 @Composable
 fun NinjaBypassScreen(
+    themeMode: ThemeMode = ThemeMode.SYSTEM,
+    onThemeModeChange: (ThemeMode) -> Unit = {},
     viewModel: BypassViewModel = viewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -95,7 +92,6 @@ fun NinjaBypassScreen(
     var selectedTab by remember { mutableIntStateOf(TAB_BYPASS) }
     val scrollBehavior = MiuixScrollBehavior()
 
-    // 玻璃需要采样下层内容：内容层打 layerBackdrop，顶栏/底栏拿 backdrop
     val backdrop = rememberLayerBackdrop(backgroundColor = colors.surface)
     val blurEnabled = remember { isRuntimeShaderSupported() }
 
@@ -104,14 +100,40 @@ fun NinjaBypassScreen(
         topBar = {
             GlassTopAppBar(
                 title = if (selectedTab == TAB_BYPASS) "忍者绕过" else "关于",
-                subtitle = if (selectedTab == TAB_BYPASS) "仅支持 DELTA" else "Shuang",
+                subtitle = state.quotaText ?: if (selectedTab == TAB_BYPASS) "仅支持 DELTA" else "Shuang",
                 scrollBehavior = scrollBehavior,
-                backdrop = if (blurEnabled) backdrop else null
+                backdrop = if (blurEnabled) backdrop else null,
+                actions = {
+                    // 右上角：深浅色切换
+                    IconButton(
+                        onClick = {
+                            onThemeModeChange(
+                                when (themeMode) {
+                                    ThemeMode.SYSTEM -> ThemeMode.DARK
+                                    ThemeMode.DARK -> ThemeMode.LIGHT
+                                    ThemeMode.LIGHT -> ThemeMode.SYSTEM
+                                }
+                            )
+                        },
+                        modifier = Modifier.size(40.dp),
+                        cornerRadius = 20.dp
+                    ) {
+                        Icon(
+                            imageVector = when (themeMode) {
+                                ThemeMode.DARK -> Icons.Filled.DarkMode
+                                ThemeMode.LIGHT -> Icons.Filled.LightMode
+                                ThemeMode.SYSTEM -> Icons.Filled.WbSunny
+                            },
+                            contentDescription = "切换主题",
+                            tint = colors.onSurface,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
             )
         }
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize()) {
-            // 内容层（玻璃栏从这里采样）
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -130,7 +152,6 @@ fun NinjaBypassScreen(
                 }
             }
 
-            // 底部悬浮液态玻璃导航栏
             GlassNavigationBar(
                 items = listOf(
                     GlassNavigationItem(
@@ -196,6 +217,23 @@ private fun BypassPage(
                                 borderColor = if (state.inputError != null) colors.error else colors.primary
                             ),
                             singleLine = true,
+                            trailingIcon = {
+                                // 一键清空
+                                if (state.input.isNotEmpty()) {
+                                    IconButton(
+                                        onClick = viewModel::onClearInput,
+                                        modifier = Modifier.size(36.dp),
+                                        cornerRadius = 18.dp
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Close,
+                                            contentDescription = "清空输入",
+                                            tint = colors.onSurfaceVariantSummary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            },
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                             keyboardActions = KeyboardActions(
                                 onDone = {
@@ -248,36 +286,98 @@ private fun BypassPage(
                 }
 
                 // ============ 结果 ============
-                SmallTitle(text = "结果")
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(vertical = 4.dp)) {
-                        when {
-                            state.loading -> LoadingIndicator()
+                if (state.loading || state.failureMessage != null || state.result != null) {
+                    SmallTitle(text = "结果")
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                            when {
+                                state.loading -> LoadingIndicator()
 
-                            state.failureMessage != null -> BasicComponent(
-                                title = "请求失败",
-                                summary = state.failureMessage ?: "",
-                                titleColor = top.yukonga.miuix.kmp.basic.BasicComponentDefaults.titleColor(colors.error),
-                                summaryColor = top.yukonga.miuix.kmp.basic.BasicComponentDefaults.summaryColor(colors.error)
-                            )
+                                state.failureMessage != null -> BasicComponent(
+                                    title = "请求失败",
+                                    summary = state.failureMessage ?: "",
+                                    titleColor = BasicComponentDefaults.titleColor(colors.error),
+                                    summaryColor = BasicComponentDefaults.summaryColor(colors.error)
+                                )
 
-                            state.result != null -> {
-                                val result = state.result
-                                if (result != null) ResultContent(result = result, onCopy = { text ->
-                                    clipboard.setText(AnnotatedString(text))
-                                })
+                                state.result != null -> {
+                                    val result = state.result
+                                    if (result != null) ResultContent(result = result, onCopy = { text ->
+                                        clipboard.setText(AnnotatedString(text))
+                                    })
+                                }
                             }
-
-                            else -> BasicComponent(
-                                title = "等待输入",
-                                summary = "粘贴 DELTA 链接后点击“绕过”"
-                            )
                         }
+                    }
+                }
+
+                // ============ 历史记录 ============
+                if (state.history.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        SmallTitle(text = "历史记录")
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            text = "清空",
+                            style = textStyles.footnote1,
+                            color = colors.primary,
+                            modifier = Modifier.padding(end = 14.dp)
+                        )
+                    }
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column {
+                            state.history.forEach { entry ->
+                                HistoryRow(
+                                    entry = entry,
+                                    onClick = { viewModel.onSelectHistory(entry) },
+                                    onRemove = { viewModel.onRemoveHistory(entry) }
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    SmallTitle(text = "历史记录")
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        BasicComponent(
+                            title = "暂无记录",
+                            summary = "成功获取的卡密会保存在这里"
+                        )
                     }
                 }
             }
         }
     }
+}
+
+/** 历史记录一行 */
+@Composable
+private fun HistoryRow(
+    entry: HistoryEntry,
+    onClick: () -> Unit,
+    onRemove: () -> Unit
+) {
+    val colors = MiuixTheme.colorScheme
+    BasicComponent(
+        title = entry.key ?: "无卡密",
+        summary = entry.shortLink,
+        onClick = onClick,
+        endActions = {
+            IconButton(
+                onClick = onRemove,
+                modifier = Modifier.size(36.dp),
+                cornerRadius = 18.dp
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Close,
+                    contentDescription = "删除这条记录",
+                    tint = colors.onSurfaceVariantSummary,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        }
+    )
 }
 
 /** 加载中的转圈指示器 */
@@ -303,8 +403,8 @@ private fun LoadingIndicator() {
 
 /**
  * 结构化结果：
- *  - 卡密(key)：BasicComponent 标题 + 独立高亮块 + 复制按钮
- *  - 作者 / QQ群：普通 BasicComponent 行
+ *  - 卡密(key)：独立高亮块 + 复制按钮
+ *  - 作者 / QQ群 / 公益剩余：BasicComponent 行
  */
 @Composable
 private fun ResultContent(
@@ -319,8 +419,8 @@ private fun ResultContent(
         BasicComponent(
             title = "接口返回错误",
             summary = error,
-            titleColor = top.yukonga.miuix.kmp.basic.BasicComponentDefaults.titleColor(colors.error),
-            summaryColor = top.yukonga.miuix.kmp.basic.BasicComponentDefaults.summaryColor(colors.error)
+            titleColor = BasicComponentDefaults.titleColor(colors.error),
+            summaryColor = BasicComponentDefaults.summaryColor(colors.error)
         )
     }
 
@@ -328,7 +428,6 @@ private fun ResultContent(
     if (key.isNullOrEmpty()) {
         BasicComponent(title = "卡密", summary = "未获取到卡密")
     } else {
-        // 卡密商所在的块：MIUIX 风格的圆角高亮 + 右侧复制圆钮
         Surface(
             color = colors.primaryContainer,
             shape = RoundedCornerShape(16.dp),
@@ -379,11 +478,7 @@ private fun ResultContent(
         }
     }
 
-    // 作者 / QQ群：MIUIX 标准设置项样式
-    BasicComponent(
-        title = "作者",
-        summary = result.author
-    )
+    BasicComponent(title = "作者", summary = result.author)
 
     BasicComponent(
         title = "QQ群",
@@ -405,16 +500,19 @@ private fun ResultContent(
             }
         }
     )
+
+    val quota = result.remainingText
+    if (!quota.isNullOrEmpty()) {
+        BasicComponent(title = "公益剩余", summary = quota)
+    }
 }
 
-/** 关于页：MIUIX 原生设置项卡片风格 */
+/** 关于页 */
 @Composable
 private fun AboutPage(
     scrollBehavior: ScrollBehavior,
     contentPadding: PaddingValues
 ) {
-    val colors = MiuixTheme.colorScheme
-
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -428,25 +526,14 @@ private fun AboutPage(
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-
                 SmallTitle(text = "信息")
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column {
-                        BasicComponent(
-                            title = "作者",
-                            summary = "Shuang"
-                        )
-                        BasicComponent(
-                            title = "版本",
-                            summary = "1.0.0"
-                        )
-                        BasicComponent(
-                            title = "接口",
-                            summary = "https://arkhub.asia/delta"
-                        )
+                        BasicComponent(title = "作者", summary = "Shuang")
+                        BasicComponent(title = "版本", summary = "1.0.0")
+                        BasicComponent(title = "接口", summary = "https://arkhub.asia/delta")
                     }
                 }
-
             }
         }
     }

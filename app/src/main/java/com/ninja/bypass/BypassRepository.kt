@@ -16,7 +16,11 @@ data class BypassResult(
     val author: String,
     val key: String?,
     val qqGroup: String,
-    val error: String?
+    val error: String?,
+    /** 公益剩余描述，如 “公益剩余 89 条” */
+    val remainingText: String? = null,
+    /** 公益剩余条数 */
+    val quotaLeft: Int? = null
 ) {
     val isSuccess: Boolean get() = error.isNullOrEmpty()
 
@@ -42,7 +46,12 @@ data class BypassResult(
             }
             val qqGroup = json.optString("qq_group", "-").ifEmpty { "-" }
             val error = json.optString("error").ifEmpty { null }
-            return BypassResult(author, key, qqGroup, error)
+            val remainingText = if (json.isNull("remaining_text")) null
+                else json.optString("remaining_text").ifEmpty { null }
+            val quotaLeft = if (json.isNull("quota_left")) null else json.optInt("quota_left", -1).let {
+                if (it >= 0) it else null
+            }
+            return BypassResult(author, key, qqGroup, error, remainingText, quotaLeft)
         }
     }
 }
