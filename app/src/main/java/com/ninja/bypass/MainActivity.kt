@@ -15,7 +15,7 @@ import com.ninja.bypass.ui.theme.NinjaBypassTheme
 class MainActivity : ComponentActivity() {
 
     private var splashStartedAt = 0L
-    private val splashAnimationDurationMs = 300L
+    private val splashAnimationDurationMs = 500L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // KernelSU 同款开屏：androidx.core:core-splashscreen
